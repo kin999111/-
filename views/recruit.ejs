@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>トレーナー募集</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel='stylesheet' href='/stylesheets/style.css' />
+</head>
+<body>
+  <div class="container">
+    <h1>教える人一覧</h1>
+    <% if (training_details) { %>
+      <p class="welcome-message">あなたが募集中のトレーニング: <%= training_details %></p>
+    <% } %>
+
+    <ul class="dashboard-list">
+      <% teachers.forEach(teacher => { %>
+        <li class="teacher-item">
+          <div class="teacher-profile-line">
+            <span class="teacher-details">
+              <strong><%= teacher.nickname %></strong> (年齢: <%= teacher.age %>)
+            </span>
+            <% if (teacher.status === 'approved') { %>
+              <a href="/chat/<%= teacher.applicationId %>" class="btn btn-small">チャット</a>
+            <% } else if (teacher.status === 'pending') { %>
+              <form action="/cancel/<%= teacher.id %>" method="post" class="inline-form">
+                <input type="hidden" name="training_details" value="<%= training_details %>">
+                <button type="submit" class="btn btn-secondary btn-small">キャンセル</button>
+              </form>
+            <% } else { %>
+              <form action="/apply/<%= teacher.id %>" method="post" class="inline-form">
+                <input type="hidden" name="training_details" value="<%= training_details %>">
+                <button type="submit" class="btn btn-small">応募する</button>
+              </form>
+            <% } %>
+          </div>
+        </li>
+      <% }); %>
+    </ul>
+
+    <form action="/recruit/cancel" method="post" style="background: none; box-shadow: none; padding: 0; margin-top: 20px;">
+      <button type="submit" class="btn btn-secondary btn-fixed-bottom">募集をやめる</button>
+    </form>
+  </div>
+</body>
+</html>

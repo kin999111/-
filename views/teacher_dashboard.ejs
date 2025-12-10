@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>トレーナーのマイページ</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel='stylesheet' href='/stylesheets/style.css' />
+</head>
+<body>
+  <div class="container">
+    <h1>教える人のマイページ</h1>
+    <p class="welcome-message"><%= teacher.nickname %>さん、こんにちは！</p>
+
+    <h2>あなたに応募している生徒</h2>
+    
+    <% if (pendingLearners.length > 0) { %>
+      <ul class="dashboard-list">
+        <% pendingLearners.forEach(learner => { %>
+          <li>
+            <div>
+              <strong><%= learner.nickname %></strong> (年齢: <%= learner.age %>)
+            </div>
+            <div>
+              教わりたいこと: <%= learner.training_details %>
+            </div>
+            <div class="actions">
+              <form action="/applications/approve/<%= learner.applicationId %>" method="post" class="inline-form">
+                <button type="submit" class="btn btn-small">承認</button>
+              </form>
+              <form action="/applications/reject/<%= learner.applicationId %>" method="post" class="inline-form">
+                <button type="submit" class="btn btn-secondary btn-small">拒否</button>
+              </form>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p class="text-center">現在、あなたに応募している生徒はいません。</p>
+    <% } %>
+
+    <h2>承認済みの生徒</h2>
+
+    <% if (approvedLearners.length > 0) { %>
+      <ul class="dashboard-list">
+        <% approvedLearners.forEach(learner => { %>
+          <li>
+            <div>
+              <strong><%= learner.nickname %></strong> (年齢: <%= learner.age %>)
+            </div>
+            <div>
+              教わりたいこと: <%= learner.training_details %>
+            </div>
+            <div class="actions">
+              <a href="/chat/<%= learner.applicationId %>" class="btn btn-small">チャット</a>
+            </div>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p class="text-center">現在、承認済みの生徒はいません。</p>
+    <% } %>
+
+    <a href="/blocked_users" class="btn btn-secondary">ブロックリスト</a>
+    <a href="/logout" class="btn btn-secondary btn-fixed-bottom" onclick="return confirm('本当にログアウトしますか？');">ログアウト</a>
+
+  </div>
+  <script>
+    function refreshPage() {
+      location.reload();
+    }
+  </script>
+</body>
+</html>

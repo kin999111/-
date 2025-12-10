@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>ブロック中のユーザー</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel='stylesheet' href='/stylesheets/style.css' />
+  <style>
+    .user-list {
+      list-style: none;
+      padding: 0;
+    }
+    .user-list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px;
+      border-bottom: 1px solid #eee;
+    }
+    .user-nickname {
+      font-weight: bold;
+    }
+    .unblock-btn {
+      background-color: #4CAF50; /* Green */
+      border: none;
+      color: white;
+      padding: 8px 12px;
+      text-align: center;
+      text-decoration: none;
+      display: inline-block;
+      font-size: 14px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>ブロック中のユーザー</h1>
+
+    <% if (blockedUsers && blockedUsers.length > 0) { %>
+      <ul class="user-list">
+        <% blockedUsers.forEach(user => { %>
+          <li class="user-list-item" id="user-<%= user.id %>">
+            <span class="user-nickname"><%= user.nickname %></span>
+            <button class="unblock-btn" data-userid="<%= user.id %>">ブロック解除</button>
+          </li>
+        <% }) %>
+      </ul>
+    <% } else { %>
+      <p id="no-blocked-users-message">現在ブロック中のユーザーはいません。</p>
+    <% } %>
+
+    <br>
+    <a href="<%= dashboardUrl %>" class="btn">マイページに戻る</a>
+  </div>
+  <script>
+    document.addEventListener('DOMContentLoaded', () => {
+      const unblockButtons = document.querySelectorAll('.unblock-btn');
+      unblockButtons.forEach(button => {
+        button.addEventListener('click', (event) => {
+          const userId = event.target.dataset.userid;
+          if (!userId) return;
+
+          if (confirm('このユーザーのブロックを解除しますか？')) {
+            fetch(`/unblock/${userId}`, { method: 'POST' })
+              .then(response => {
+                if (response.ok) {
+                  // Remove the user item from the list on success
+                  const userItem = document.getElementById(`user-${userId}`);
+                  if (userItem) {
+                    userItem.remove();
+                  }
+                   // Optionally, show a message if the list becomes empty
+                  const userList = document.querySelector('.user-list');
+                  if (userList && userList.children.length === 0) {
+                    if (!document.getElementById('no-blocked-users-message')) {
+                      const container = document.querySelector('.container');
+                      const noUsersMessage = document.createElement('p');
+                      noUsersMessage.id = 'no-blocked-users-message';
+                      noUsersMessage.textContent = '現在ブロック中のユーザーはいません。';
+                      const br = container.querySelector('br');
+                      container.insertBefore(noUsersMessage, br);
+                    }
+                    const initialMessage = document.getElementById('no-blocked-users-message');
+                    if (initialMessage) {
+                      initialMessage.style.display = 'block';
+                    }
+                  }
+
+                } else {
+                  alert('ブロック解除に失敗しました。');
+                }
+              })
+              .catch(error => {
+                console.error('Error:', error);
+                alert('エラーが発生しました。');
+              });
+          }
+        });
+      });
+
+      // Hide the initial message if the list is not empty
+      const initialMessage = document.getElementById('no-blocked-users-message');
+      const userList = document.querySelector('.user-list');
+      if (userList && userList.children.length > 0 && initialMessage) {
+        initialMessage.style.display = 'none';
+      }
+    });
+  </script>
+</body>
+</html>

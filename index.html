@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MatchService</title>
+  <style>
+    /* 全体設定 */
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background-color: #f4f4f4;
+      margin: 0;
+      padding: 0;
+      height: 100vh;
+      overflow: hidden;
+    }
+    /* プロフィールモーダル */
+    #profileModal {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: rgba(0,0,0,0.5);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+    }
+    #profileForm {
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      width: 90%;
+      max-width: 400px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+      text-align: left;
+    }
+    #profileForm h2 {
+      text-align: center;
+      margin-top: 0;
+    }
+    #profileForm label {
+      display: block;
+      margin-bottom: 10px;
+    }
+    #profileForm select,
+    #profileForm input[type="text"] {
+      width: 100%;
+      padding: 8px;
+      margin-top: 4px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+      box-sizing: border-box;
+    }
+    #registerBtn {
+      width: 100%;
+      padding: 10px;
+      border: none;
+      border-radius: 4px;
+      background-color: #007bff;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+      margin-top: 10px;
+    }
+    /* ローディング画面 */
+    #loadingScreen {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: #fff;
+      display: none;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      text-align: center;
+      z-index: 5;
+    }
+    #loadingScreen h1 {
+      margin-bottom: 20px;
+    }
+    #cancelBtn {
+      margin-top: 20px;
+      padding: 8px 16px;
+      border: none;
+      border-radius: 4px;
+      background-color: #dc3545;
+      color: #fff;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    .spinner {
+      border: 8px solid #f3f3f3;
+      border-top: 8px solid #007bff;
+      border-radius: 50%;
+      width: 60px;
+      height: 60px;
+      animation: spin 1s linear infinite;
+    }
+    /* メイン画面 */
+    #mainContainer {
+      width: 100%;
+      max-width: 600px;
+      margin: 40px auto;
+      background: #fff;
+      padding: 20px;
+      border-radius: 8px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      display: none;
+    }
+    #mainContainer h1 {
+      text-align: center;
+      margin-top: 0;
+    }
+    .section {
+      margin-top: 20px;
+    }
+    input[type="text"] {
+      width: calc(100% - 110px);
+      padding: 8px;
+      margin-right: 10px;
+      border: 1px solid #ccc;
+      border-radius: 4px;
+    }
+    button.action {
+      padding: 8px 12px;
+      border: none;
+      border-radius: 4px;
+      background-color: #007bff;
+      color: #fff;
+      cursor: pointer;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 8px 0;
+      border-bottom: 1px solid #eee;
+    }
+  </style>
+</head>
+<body>
+  <!-- プロフィール登録モーダル -->
+  <div id="profileModal">
+    <div id="profileForm">
+      <h2>プロフィール登録</h2>
+      <label>
+        役割を選択
+        <select id="roleSelect">
+          <option value="" disabled selected>選択してください</option>
+          <option value="trainer">教えたい</option>
+          <option value="trainee">教わりたい</option>
+        </select>
+      </label>
+      <label>
+        ニックネーム
+        <input type="text" id="nicknameInput" placeholder="例: Yamada">
+      </label>
+      <label>
+        教わりたい種目
+        <input type="text" id="profileExercise" placeholder="例: ベンチプレス">
+      </label>
+      <button id="registerBtn">登録して開始</button>
+    </div>
+  </div>
+
+  <!-- ローディング画面 -->
+  <div id="loadingScreen">
+    <h1>トレーナー募集中</h1>
+    <div class="spinner"></div>
+    <button id="cancelBtn">キャンセル</button>
+  </div>
+
+  <!-- メイン画面 -->
+  <div id="mainContainer">
+    <h1>マッチングサービス</h1>
+    <div class="section">
+      <h2>トレーニー向けリクエスト</h2>
+      <div>
+        <input type="text" id="exerciseInput" placeholder="教わりたい種目を入力">
+        <button class="action" id="requestBtn">教わりたい</button>
+      </div>
+    </div>
+    <div class="section">
+      <h2>トレーナー向けリクエスト一覧</h2>
+      <ul id="requestsList"></ul>
+    </div>
+  </div>
+
+  <script>
+    const profileModal = document.getElementById('profileModal');
+    const registerBtn = document.getElementById('registerBtn');
+    const loadingScreen = document.getElementById('loadingScreen');
+    const cancelBtn = document.getElementById('cancelBtn');
+    const mainContainer = document.getElementById('mainContainer');
+
+    registerBtn.addEventListener('click', () => {
+      const role = document.getElementById('roleSelect').value;
+      const nickname = document.getElementById('nicknameInput').value.trim();
+      const exercise = document.getElementById('profileExercise').value.trim();
+      if (!role || !nickname || !exercise) {
+        alert('すべての項目を入力してください。');
+        return;
+      }
+      // プロフィール完了後はずっとローディング画面
+      profileModal.style.display = 'none';
+      mainContainer.style.display = 'none';
+      loadingScreen.style.display = 'flex';
+    });
+
+    cancelBtn.addEventListener('click', () => {
+      // キャンセルでプロフィールに戻す
+      loadingScreen.style.display = 'none';
+      profileModal.style.display = 'flex';
+    });
+
+    const requestBtn = document.getElementById('requestBtn');
+    const exerciseInput = document.getElementById('exerciseInput');
+    const requestsList = document.getElementById('requestsList');
+
+    requestBtn.addEventListener('click', () => {
+      const exercise = exerciseInput.value.trim();
+      if (!exercise) return;
+      const li = document.createElement('li');
+      const span = document.createElement('span');
+      span.textContent = exercise;
+      const btn = document.createElement('button');
+      btn.textContent = '教えたい';
+      btn.className = 'action';
+      btn.addEventListener('click', () => alert(`「${exercise}」のマッチが成立しました！`));
+      li.append(span, btn);
+      requestsList.appendChild(li);
+      exerciseInput.value = '';
+    });
+  </script>
+</body>
+</html>

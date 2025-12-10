@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Chat with <%= otherUser.nickname %></title>
+  <link rel='stylesheet' href='/stylesheets/style.css' />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    .block-status {
+      padding: 5px 10px;
+      background-color: #f8d7da;
+      color: #721c24;
+      border: 1px solid #f5c6cb;
+      border-radius: 4px;
+      margin-left: auto;
+    }
+    .block-status-text {
+      margin-right: 10px;
+    }
+  </style>
+</head>
+<body>
+  <div class="chat-container">
+    <div class="chat-header">
+      <h1>Chat with <%= otherUser.nickname %></h1>
+      
+      <% if (!theyHaveBlocked) { %>
+        <div id="block-action-container">
+          <div id="block-container" style="<%= iHaveBlocked ? 'display: none;' : '' %>">
+            <button id="block-btn" class="btn btn-danger btn-small">ブロック</button>
+          </div>
+          <div id="unblock-container" style="<%= iHaveBlocked ? 'display: flex; align-items: center;' : 'display: none;' %>">
+            <span class="block-status-text">ブロック中</span>
+            <button id="unblock-btn" class="btn btn-secondary btn-small">ブロック解除</button>
+          </div>
+        </div>
+      <% } %>
+    </div>
+    <div id="messages" class="chat-messages">
+      <% messages.forEach(function(message) { %>
+        <div class="message-wrapper <%= message.sender_id == user.id ? 'sent' : 'received' %>">
+          <div class="message">
+            <%= message.message %>
+          </div>
+        </div>
+      <% }); %>
+    </div>
+    <form id="form" class="chat-form">
+      <input id="input" autocomplete="off" placeholder="Type a message..." <% if (iHaveBlocked) { %>disabled<% } %> /><button <% if (iHaveBlocked) { %>disabled<% } %>>Send</button>
+    </form>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+
+    const applicationId = '<%= applicationId %>';
+    const userId = '<%= user.id %>';
+    const otherUserId = '<%= otherUser.id %>';
+    const theyHaveBlocked = <%= theyHaveBlocked %>;
+
+    const storageKey = `pending_messages_${applicationId}_${userId}`;
+
+    const form = document.getElementById('form');
+    const messages = document.getElementById('messages');
+
+    // Scroll to the bottom of the messages
+    messages.scrollTop = messages.scrollHeight;
+
+    function appendMessage(msg, isSent) {
+      const messageWrapper = document.createElement('div');
+      const messageDiv = document.createElement('div');
+      
+      messageWrapper.classList.add('message-wrapper');
+      messageDiv.classList.add('message');
+      
+      messageDiv.textContent = msg.message;
+      
+      if (isSent) {
+        messageWrapper.classList.add('sent');
+      } else {
+        messageWrapper.classList.add('received');
+      }
+      
+      messageWrapper.appendChild(messageDiv);
+      messages.appendChild(messageWrapper);
+      messages.scrollTop = messages.scrollHeight;
+    }
+
+    function getPendingMessages() {
+      return JSON.parse(localStorage.getItem(storageKey)) || [];
+    }
+
+    function savePendingMessage(message) {
+      const pendingMessages = getPendingMessages();
+      pendingMessages.push(message);
+      localStorage.setItem(storageKey, JSON.stringify(pendingMessages));
+    }
+
+    document.addEventListener('DOMContentLoaded', () => {
+      if (theyHaveBlocked) {
+        // If blocked, load and display pending messages
+        const pendingMessages = getPendingMessages();
+        pendingMessages.forEach(msg => {
+          if (msg.applicationId === applicationId) {
+            appendMessage(msg, true);
+          }
+        });
+      } else {
+        // If not blocked, it means we can clear any pending messages
+        localStorage.removeItem(storageKey);
+      }
+    });
+
+    form.addEventListener('submit', function(e) {
+      e.preventDefault();
+      if (input.value) {
+        const message = {
+          applicationId: applicationId,
+          sender_id: userId,
+          receiver_id: otherUserId,
+          message: input.value
+        };
+        
+        appendMessage(message, true);
+
+        if (theyHaveBlocked) {
+          savePendingMessage(message);
+        }
+
+        socket.emit('chat message', message);
+        input.value = '';
+      }
+    });
+
+    socket.on('chat message', function(msg) {
+      if (msg.sender_id == userId) {
+        return;
+      }
+      appendMessage(msg, false);
+    });
+
+    const blockActionContainer = document.getElementById('block-action-container');
+    if (blockActionContainer) {
+      const blockContainer = document.getElementById('block-container');
+      const unblockContainer = document.getElementById('unblock-container');
+      const blockBtn = document.getElementById('block-btn');
+      const unblockBtn = document.getElementById('unblock-btn');
+      const input = document.getElementById('input');
+      const sendButton = document.querySelector('#form button');
+
+      function setUIBlocked(isBlocked) {
+        if (isBlocked) {
+          blockContainer.style.display = 'none';
+          unblockContainer.style.display = 'flex';
+          input.disabled = true;
+          sendButton.disabled = true;
+        } else {
+          blockContainer.style.display = 'block';
+          unblockContainer.style.display = 'none';
+          // Re-enable only if the other user is not blocking us
+          if (!theyHaveBlocked) {
+            input.disabled = false;
+            sendButton.disabled = false;
+          }
+        }
+      }
+
+      blockBtn.addEventListener('click', () => {
+        setUIBlocked(true);
+        fetch(`/block/${otherUserId}`, { method: 'POST' })
+          .then(response => {
+            if (!response.ok) {
+              setUIBlocked(false);
+              alert('ブロックに失敗しました。');
+            }
+          })
+          .catch(() => {
+            setUIBlocked(false);
+            alert('エラーが発生しました。');
+          });
+      });
+
+      unblockBtn.addEventListener('click', () => {
+        setUIBlocked(false);
+        fetch(`/unblock/${otherUserId}`, { method: 'POST' })
+          .then(response => {
+            if (!response.ok) {
+              setUIBlocked(true);
+              alert('ブロック解除に失敗しました。');
+            }
+          })
+          .catch(() => {
+            setUIBlocked(true);
+            alert('エラーが発生しました。');
+          });
+      });
+    }
+  </script>
+</body>
+</html>

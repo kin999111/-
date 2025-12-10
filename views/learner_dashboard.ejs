@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>教わる人のマイページ</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel='stylesheet' href='/stylesheets/style.css' />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    .form-block {
+      border: 1px solid #ddd;
+      padding: 20px;
+      border-radius: 8px;
+      margin-bottom: 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>マイページ</h1>
+    <% if (user) { %>
+      <p class="welcome-message">ようこそ、<%= user.nickname %>さん！</p>
+
+      <div class="form-block">
+        <form action="/update_body_weight" method="POST" class="recruitment-form" style="margin-bottom: 20px;">
+          <div>
+            <label for="body_weight">体重(kg)：</label>
+            <input type="number" step="0.1" id="body_weight" name="body_weight" value="<%= user.body_weight || '' %>">
+          </div>
+          <button type="submit">体重を更新</button>
+        </form>
+        
+        <form action="/recruit" method="GET" class="recruitment-form">
+          <div>
+            <label for="training_details">教わりたい筋トレ内容：</label>
+            <textarea id="training_details" name="training_details" rows="3"></textarea>
+          </div>
+          <button type="submit">トレーナー募集</button>
+        </form>
+      </div>
+
+      <h2>筋トレ記録</h2>
+      <form action="/workouts" method="POST" class="recruitment-form">
+        <div>
+          <label for="body_part">部位：</label>
+          <select id="body_part" name="body_part" required>
+            <option value="">選択してください</option>
+          </select>
+        </div>
+        <div>
+          <label for="exercise_name">種目名：</label>
+          <select id="exercise_name" name="exercise_name" required>
+            <option value="">部位を選択してください</option>
+          </select>
+        </div>
+        <div>
+          <label for="sets">セット数：</label>
+          <input type="number" id="sets" name="sets" required>
+        </div>
+        <div>
+          <label for="reps">レップ数：</label>
+          <input type="number" id="reps" name="reps" required>
+        </div>
+        <div>
+          <label for="weight">重量(kg)：</label>
+          <input type="number" step="0.1" id="weight" name="weight">
+        </div>
+        <div>
+          <label for="mets">METs：</label>
+          <input type="number" step="0.1" id="mets" name="mets" required readonly>
+        </div>
+        <div>
+          <label for="duration_minutes">時間(分)：</label>
+          <input type="number" id="duration_minutes" name="duration_minutes" required>
+        </div>
+        <div>
+          <label for="date">日付：</label>
+          <input type="date" id="date" name="date" required>
+        </div>
+        <button type="submit">記録する</button>
+      </form>
+
+      <h2>消費カロリーグラフ</h2>
+      <div style="width: 80%; margin: auto;">
+        <canvas id="caloriesChart"></canvas>
+      </div>
+
+      <h2>筋トレ履歴</h2>
+      <% if (workouts && workouts.length > 0) { %>
+        <table class="dashboard-list">
+          <thead>
+            <tr>
+              <th>日付</th>
+              <th>種目名</th>
+              <th>セット数</th>
+              <th>レップ数</th>
+              <th>重量(kg)</th>
+              <th>消費カロリー(kcal)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <% workouts.forEach(workout => {
+              const workoutDate = new Date(workout.date);
+              const formattedDate = `${workoutDate.getFullYear()}-${(workoutDate.getMonth() + 1).toString().padStart(2, '0')}-${workoutDate.getDate().toString().padStart(2, '0')}`;
+            %>
+              <tr>
+                <td><%= formattedDate %></td>
+                <td><%= workout.exercise_name %></td>
+                <td class="text-right"><%= workout.sets %></td>
+                <td class="text-right"><%= workout.reps %></td>
+                <td class="text-right"><%= workout.weight %></td>
+                <td class="text-right"><%= workout.calories ? workout.calories.toFixed(2) : 'N/A' %></td>
+              </tr>
+            <% }) %>
+          </tbody>
+        </table>
+      <% } else { %>
+        <p class="text-center">まだ筋トレ履歴はありません。</p>
+      <% } %>
+
+      <h2>承認済みのトレーナー</h2>
+
+      <% if (approvedTeachers && approvedTeachers.length > 0) { %>
+        <ul class="dashboard-list">
+          <% approvedTeachers.forEach(teacher => { %>
+            <li>
+              <div>
+                <strong><%= teacher.nickname %></strong>
+              </div>
+              <div class="actions">
+                <a href="/chat/<%= teacher.applicationId %>" class="btn btn-small">チャット</a>
+              </div>
+            </li>
+          <% }) %>
+        </ul>
+      <% } else { %>
+        <p class="text-center">現在、承認済みのトレーナーはいません。</p>
+      <% } %>
+
+      <a href="/blocked_users" class="btn btn-secondary">ブロックリスト</a>
+      <a href="/logout" class="btn btn-secondary btn-fixed-bottom" onclick="return confirm('本当にログアウトしますか？');">ログアウト</a>
+
+    <% } else { %>
+      <p class="text-center">ログインしてください。</p>
+      <a href="/login" class="btn">ログイン</a>
+    <% } %>
+  </div>
+
+  <script>
+    document.addEventListener('DOMContentLoaded', function() {
+      const bodyPartSelect = document.getElementById('body_part');
+      const exerciseSelect = document.getElementById('exercise_name');
+      const metsInput = document.getElementById('mets');
+      let exercisesData = {};
+
+      // 部位のリストをAPIから取得
+      fetch('/api/exercises')
+        .then(response => response.json())
+        .then(parts => {
+          parts.forEach(part => {
+            const option = document.createElement('option');
+            option.value = part;
+            option.textContent = part;
+            bodyPartSelect.appendChild(option);
+          });
+        });
+
+      // 部位が選択されたときの処理
+      bodyPartSelect.addEventListener('change', function() {
+        const selectedPart = this.value;
+        exerciseSelect.innerHTML = '<option value="">選択してください</option>'; // 種目メニューをリセット
+        metsInput.value = ''; // METsをリセット
+
+        if (selectedPart) {
+          // 選択された部位のトレーニング種目をAPIから取得
+          fetch(`/api/exercises?part=${selectedPart}`)
+            .then(response => response.json())
+            .then(exercises => {
+              exercisesData[selectedPart] = exercises;
+              exercises.forEach(exercise => {
+                const option = document.createElement('option');
+                option.value = exercise.name;
+                option.textContent = exercise.name;
+                exerciseSelect.appendChild(option);
+              });
+            });
+        }
+      });
+
+      // 種目が選択されたときの処理
+      exerciseSelect.addEventListener('change', function() {
+        const selectedPart = bodyPartSelect.value;
+        const selectedExerciseName = this.value;
+        if (selectedPart && exercisesData[selectedPart]) {
+          const selectedExercise = exercisesData[selectedPart].find(ex => ex.name === selectedExerciseName);
+          if (selectedExercise) {
+            metsInput.value = selectedExercise.mets;
+          } else {
+            metsInput.value = '';
+          }
+        }
+      });
+
+      // グラフの描画
+      const workouts = <%- JSON.stringify(workouts || []) %>;
+        if (workouts.length > 0) {
+        const ctx = document.getElementById('caloriesChart').getContext('2d');
+        
+        // 日付ごとにカロリーを合計
+        const dailyCalories = workouts.reduce((acc, workout) => {
+          const date = new Date(workout.date).toLocaleDateString();
+          if (!acc[date]) {
+            acc[date] = 0;
+          }
+          acc[date] += workout.calories || 0;
+          return acc;
+        }, {});
+
+        const labels = Object.keys(dailyCalories).sort((a, b) => new Date(a) - new Date(b));
+        const data = labels.map(label => dailyCalories[label]);
+
+        new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels: labels,
+            datasets: [{
+              label: '日別消費カロリー (kcal)',
+              data: data,
+              borderColor: 'rgba(75, 192, 192, 1)',
+              backgroundColor: 'rgba(75, 192, 192, 0.2)',
+              fill: true,
+            }]
+          },
+          options: {
+            scales: {
+              y: {
+                beginAtZero: true
+              }
+            }
+          }
+        });
+      }
+    });
+  </script>
+</body>
+</html>

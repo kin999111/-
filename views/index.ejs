@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title><%= title %></title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <link rel='stylesheet' href='/stylesheets/style.css' />
+</head>
+<body>
+  <div class="container">
+    <h1><%= title %></h1>
+
+    <% if (user) { %>
+      <p class="welcome-message">ようこそ、<%= user.nickname %>さん！</p>
+      <% if (user.user_type === 'teacher') { %>
+        <a href="/teacher_dashboard" class="btn">マイページ（教える）</a>
+      <% } else { %>
+        <a href="/learner_dashboard" class="btn">マイページ（教わる）</a>
+      <% } %>
+      <a href="/logout" class="btn btn-secondary btn-fixed-bottom" onclick="return confirm('本当にログアウトしますか？');">ログアウト</a>
+    <% } else { %>
+      <p style="text-align: center; margin-bottom: 30px;">教えたい人と教わりたい人をつなぐサービスです。</p>
+      <a href="/login" class="btn">ログイン</a>
+      <a href="/register" class="btn">新規登録</a>
+    <% } %>
+  </div>
+</body>
+</html>
