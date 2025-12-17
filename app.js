@@ -60,6 +60,14 @@ app.get('/register', (req, res) => {
 // Corrected POST /register
 app.post('/register', (req, res) => {
   const { nickname, email, password, age, user_type } = req.body;
+  
+  const height = req.body.height ? parseFloat(req.body.height) : null;
+  const body_weight = req.body.body_weight ? parseFloat(req.body.body_weight) : null;
+
+  if ( (req.body.height && isNaN(height)) || (req.body.body_weight && isNaN(body_weight)) ) {
+    return res.status(400).send('Invalid height or weight value.');
+  }
+
   const db = new sqlite3.Database('mydb.sqlite3');
 
   bcrypt.hash(password, saltRounds, (err, hash) => {
@@ -67,13 +75,18 @@ app.post('/register', (req, res) => {
       db.close();
       return res.status(500).send('Error hashing password');
     }
-    const stmt = db.prepare('INSERT INTO users (nickname, email, password, age, user_type) VALUES (?, ?, ?, ?, ?)');
-    stmt.run(nickname, email, hash, age, user_type, function(err) {
-      // this callback is executed after the query has finished
-      stmt.finalize(); // Finalize the statement
-      db.close(); // Close the database connection
+
+    const sql = 'INSERT INTO users (nickname, email, password, age, user_type, height, body_weight) VALUES (?, ?, ?, ?, ?, ?, ?)';
+    const params = [nickname, email, hash, age, user_type, height, body_weight];
+
+    db.run(sql, params, function(err) {
+      db.close();
       if (err) {
-        return res.status(500).send('Error saving user to database');
+        if (err.message.includes('SQLITE_CONSTRAINT: UNIQUE constraint failed: users.email')) {
+          return res.status(409).send('このメールアドレスは既に使用されています。');
+        }
+        console.error('Error saving user to database:', err.message);
+        return res.status(500).send('データベースへのユーザー登録中にエラーが発生しました。');
       }
       res.redirect('/login');
     });
@@ -412,6 +425,53 @@ app.post('/unblock/:userId', (req, res) => {
   });
 });
 
+// GET /settings
+app.get('/settings', (req, res) => {
+  if (!req.session.user) {
+    return res.redirect('/login');
+  }
+  const currentUser = req.session.user;
+  const dashboardUrl = currentUser.user_type === 'teacher' ? '/teacher_dashboard' : '/learner_dashboard';
+  
+  const db = new sqlite3.Database('mydb.sqlite3');
+  db.get('SELECT * FROM users WHERE id = ?', [currentUser.id], (err, user) => {
+    db.close();
+    if (err) {
+      console.error(err.message);
+      return res.status(500).send('Internal Server Error');
+    }
+    res.render('settings', {
+      user: user,
+      dashboardUrl: dashboardUrl
+    });
+  });
+});
+
+// POST /settings/update_profile
+app.post('/settings/update_profile', (req, res) => {
+  if (!req.session.user) {
+    return res.redirect('/login');
+  }
+  const { height, body_weight } = req.body;
+  const userId = req.session.user.id;
+  const db = new sqlite3.Database('mydb.sqlite3');
+
+  const query = 'UPDATE users SET height = ?, body_weight = ? WHERE id = ?';
+  db.run(query, [height, body_weight, userId], function(err) {
+    db.close();
+    if (err) {
+      console.error(err);
+      return res.status(500).send('Internal Server Error');
+    }
+    // Update session data
+    if (req.session.user) {
+      req.session.user.height = height;
+      req.session.user.body_weight = body_weight;
+    }
+    res.redirect('/settings');
+  });
+});
+
 // GET /blocked_users
 app.get('/blocked_users', (req, res) => {
   if (!req.session.user) {
@@ -510,13 +570,16 @@ app.get('/chat/:applicationId', (req, res) => {
           }
         }
         
+        const dashboardUrl = currentUser.user_type === 'teacher' ? '/teacher_dashboard' : '/learner_dashboard';
+
         res.render('chat', {
           user: currentUser,
           otherUser: { id: otherUserId, nickname: application.other_user_nickname },
           applicationId: applicationId,
           messages: messages,
           iHaveBlocked: iHaveBlocked,
-          theyHaveBlocked: theyHaveBlocked
+          theyHaveBlocked: theyHaveBlocked,
+          dashboardUrl: dashboardUrl
         });
       });
     });

@@ -5,6 +5,18 @@
   <link rel='stylesheet' href='/stylesheets/style.css' />
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <style>
+    .chat-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between; /* Added to space out items */
+    }
+    .back-button {
+      font-size: 24px;
+      font-weight: bold;
+      text-decoration: none;
+      margin-right: 15px;
+      color: #333;
+    }
     .block-status {
       padding: 5px 10px;
       background-color: #f8d7da;
@@ -21,10 +33,10 @@
 <body>
   <div class="chat-container">
     <div class="chat-header">
+      <a href="<%= dashboardUrl %>" class="back-button">&lt;</a>
       <h1>Chat with <%= otherUser.nickname %></h1>
       
-      <% if (!theyHaveBlocked) { %>
-        <div id="block-action-container">
+          <div id="block-action-container">
           <div id="block-container" style="<%= iHaveBlocked ? 'display: none;' : '' %>">
             <button id="block-btn" class="btn btn-danger btn-small">ブロック</button>
           </div>
@@ -33,7 +45,6 @@
             <button id="unblock-btn" class="btn btn-secondary btn-small">ブロック解除</button>
           </div>
         </div>
-      <% } %>
     </div>
     <div id="messages" class="chat-messages">
       <% messages.forEach(function(message) { %>

@@ -4,10 +4,24 @@
   <title>トレーナーのマイページ</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <link rel='stylesheet' href='/stylesheets/style.css' />
+  <style>
+    .header-container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .settings-icon {
+      font-size: 24px;
+      text-decoration: none;
+    }
+  </style>
 </head>
 <body>
   <div class="container">
-    <h1>教える人のマイページ</h1>
+    <div class="header-container">
+      <h1>教える人のマイページ</h1>
+      <a href="/settings" class="settings-icon">⚙️</a>
+    </div>
     <p class="welcome-message"><%= teacher.nickname %>さん、こんにちは！</p>
 
     <h2>あなたに応募している生徒</h2>
@@ -58,9 +72,6 @@
     <% } else { %>
       <p class="text-center">現在、承認済みの生徒はいません。</p>
     <% } %>
-
-    <a href="/blocked_users" class="btn btn-secondary">ブロックリスト</a>
-    <a href="/logout" class="btn btn-secondary btn-fixed-bottom" onclick="return confirm('本当にログアウトしますか？');">ログアウト</a>
 
   </div>
   <script>

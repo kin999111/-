@@ -49,6 +49,11 @@ a:hover {
   background-color: #6c757d;
 }
 
+.btn-danger {
+  background-color: #000000; /* Black color */
+  color: #ffffff; /* White text for contrast */
+}
+
 .btn-fixed-bottom {
   position: fixed;
   bottom: 20px;
@@ -169,9 +174,9 @@ button[type="submit"]:hover,
   padding: 5px 10px;
   font-size: 0.8em;
   width: auto; /* Override default 100% width for .btn */
+  min-width: 100px; /* Set a minimum width */
   margin-bottom: 0; /* Remove margin-bottom for small buttons */
 }
-
 
 /* スマートフォン向けのスタイル */
 @media (max-width: 600px) {

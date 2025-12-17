@@ -12,23 +12,27 @@
       border-radius: 8px;
       margin-bottom: 20px;
     }
+    .header-container {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .settings-icon {
+      font-size: 24px;
+      text-decoration: none;
+    }
   </style>
 </head>
 <body>
   <div class="container">
-    <h1>マイページ</h1>
+    <div class="header-container">
+      <h1>マイページ</h1>
+      <a href="/settings" class="settings-icon">⚙️</a>
+    </div>
     <% if (user) { %>
       <p class="welcome-message">ようこそ、<%= user.nickname %>さん！</p>
 
       <div class="form-block">
-        <form action="/update_body_weight" method="POST" class="recruitment-form" style="margin-bottom: 20px;">
-          <div>
-            <label for="body_weight">体重(kg)：</label>
-            <input type="number" step="0.1" id="body_weight" name="body_weight" value="<%= user.body_weight || '' %>">
-          </div>
-          <button type="submit">体重を更新</button>
-        </form>
-        
         <form action="/recruit" method="GET" class="recruitment-form">
           <div>
             <label for="training_details">教わりたい筋トレ内容：</label>
@@ -135,9 +139,6 @@
       <% } else { %>
         <p class="text-center">現在、承認済みのトレーナーはいません。</p>
       <% } %>
-
-      <a href="/blocked_users" class="btn btn-secondary">ブロックリスト</a>
-      <a href="/logout" class="btn btn-secondary btn-fixed-bottom" onclick="return confirm('本当にログアウトしますか？');">ログアウト</a>
 
     <% } else { %>
       <p class="text-center">ログインしてください。</p>
